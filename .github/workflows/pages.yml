@@ -18,10 +18,10 @@ on:
   push:
     branches: [main]
   schedule:
-    # Odd hours at :13 (off the top of the hour, which GitHub delays under load).
-    # Includes 09:13 and 21:13 UTC, right after the IPTV schedule sync slots.
+    # At :13 (off the top of the hour, which GitHub delays under load).
+    # Even hours at :13, so 00:13 and 12:13 UTC run right after the IPTV schedule sync slots.
     # ~12 runs x ~2 min/day stays well inside a private repo's free Actions minutes.
-    - cron: "13 1-23/2 * * *"
+    - cron: "13 */2 * * *"
   workflow_dispatch:
 
 permissions:

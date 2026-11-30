@@ -178,7 +178,7 @@ export class DataStore {
     return Math.max(...slots);
   }
 
-  /** Re-read the IPTV schedule once per sync slot (default 09:00 and 21:00 UTC). Never throws. */
+  /** Re-read the IPTV schedule once per sync slot (default 00:00 and 12:00 UTC). Never throws. */
   async syncIptv(force = false): Promise<void> {
     if (!this.iptvProvider || !config.enableIptv || this.syncing.iptv) return;
     const now = this.now();

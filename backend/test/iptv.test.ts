@@ -77,7 +77,7 @@ describe('matching listings to known matches', () => {
 describe('DataStore IPTV sync', () => {
   it('reads the Telegram schedule once per slot and adds the channels to match details', async () => {
     config.dataDir = '';
-    let now = Date.parse('2026-11-23T21:30:00Z');
+    let now = Date.parse('2026-11-24T00:30:00Z');
     let calls = 0;
     const provider: FixturesProvider = {
       name: 'test',
@@ -94,10 +94,10 @@ describe('DataStore IPTV sync', () => {
     expect(m.has_details).toBe(true);
     expect(store.cachedMatchDetails(m.id)!.channels.map((c) => c.name)).toEqual(['ألوان 1']);
 
-    now += 3 * 3600_000; // 00:30 UTC: still the 21:00 slot
+    now += 3 * 3600_000; // 03:30 UTC: still the 00:00 slot
     await store.syncSchedule();
     expect(calls).toBe(1);
-    now = Date.parse('2026-11-24T09:05:00Z'); // next slot
+    now = Date.parse('2026-11-24T12:05:00Z'); // next slot (12:00)
     await store.syncSchedule();
     expect(calls).toBe(2);
   });

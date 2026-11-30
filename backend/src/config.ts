@@ -60,9 +60,9 @@ export const config = {
   /** IPTV channel listings (Alwan Sports Telegram schedule) merged into match channel lists. */
   enableIptv: bool('ENABLE_IPTV', true),
   alwanTelegramChannel: process.env.ALWAN_TELEGRAM_CHANNEL ?? 'AlwanSports',
-  /** UTC hours after which the IPTV schedule is re-read (once per slot). Alwan posts tomorrow's list ~20:00–21:00 UTC. */
+  /** UTC hours after which the IPTV schedule is re-read (once per slot). Default 00:00 and 12:00 UTC; Alwan posts tomorrow's list ~20:00–21:00 UTC. */
   iptvSyncHoursUtc: list('IPTV_SYNC_HOURS_UTC').map(Number).filter((h) => h >= 0 && h < 24),
 };
-if (config.iptvSyncHoursUtc.length === 0) config.iptvSyncHoursUtc = [9, 21];
+if (config.iptvSyncHoursUtc.length === 0) config.iptvSyncHoursUtc = [0, 12];
 
 export type Config = typeof config;

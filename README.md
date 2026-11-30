@@ -111,7 +111,7 @@ the workflow can push only the built site to a separate public repository:
 The public repo only ever holds the latest built site (one force-pushed commit), never the source.
 
 ### IPTV channels (Alwan Sports)
-At 09:00 and 21:00 UTC (`IPTV_SYNC_HOURS_UTC`) the sync reads the public preview of the Telegram channel
+At 00:00 and 12:00 UTC (`IPTV_SYNC_HOURS_UTC`) the sync reads the public preview of the Telegram channel
 `t.me/s/AlwanSports` and parses its text schedule posts (`home🆚away 8:45pm الوان3`, Makkah time). Each line is attached
 to an existing match at the same kickoff (±20 min) with matching team names; lines for matches the fixtures source
 does not list are ignored. The channels appear first in that match's channel list with `"kind": "iptv"` (no tuning data).

@@ -219,6 +219,7 @@ function parseBroadcastCards($: CheerioAPI, scope: Cheerio<AnyNode>): Channel[] 
       quality: txt(card.find('.broadcast-quality')) || null,
       encrypted: lock ? !/unlock/i.test(lock) : null,
       sharing_supported: card.find('.grid-sharing img').length > 0,
+      kind: 'satellite',
     });
   });
   return out;

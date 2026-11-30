@@ -56,6 +56,13 @@ export const config = {
   serveFrontend: bool('SERVE_FRONTEND', true),
   frontendDist: process.env.FRONTEND_DIST ?? '../frontend/dist',
   publicBaseUrl: process.env.PUBLIC_BASE_URL ?? '',
+
+  /** IPTV channel listings (Alwan Sports Telegram schedule) merged into match channel lists. */
+  enableIptv: bool('ENABLE_IPTV', true),
+  alwanTelegramChannel: process.env.ALWAN_TELEGRAM_CHANNEL ?? 'AlwanSports',
+  /** UTC hours after which the IPTV schedule is re-read (once per slot). Alwan posts tomorrow's list ~20:00–21:00 UTC. */
+  iptvSyncHoursUtc: list('IPTV_SYNC_HOURS_UTC').map(Number).filter((h) => h >= 0 && h < 24),
 };
+if (config.iptvSyncHoursUtc.length === 0) config.iptvSyncHoursUtc = [9, 21];
 
 export type Config = typeof config;

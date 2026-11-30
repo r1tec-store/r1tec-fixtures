@@ -59,6 +59,7 @@ export function About() {
               هذه النسخة مستضافة على GitHub Pages وتُحدَّث تلقائيًا كل 30 دقيقة تقريبًا. يمكن قراءة البيانات مباشرة من الملفات التالية (بدون فلاتر):
             </p>
             <Code>{`GET ${dataBase}/meta.json
+GET ${dataBase}/schedule.json         # app schedule (today + 2 days) with channels, one request
 GET ${dataBase}/matches.json
 GET ${dataBase}/matches/{id}.json      # channels, kickoff -3h…+78h
 GET ${dataBase}/competitions.json

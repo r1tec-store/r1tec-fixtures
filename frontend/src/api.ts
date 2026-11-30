@@ -38,6 +38,8 @@ export interface Channel {
   quality: string | null;
   encrypted: boolean | null;
   sharing_supported: boolean;
+  /** "iptv" channels (e.g. Alwan) have no satellite tuning. Older exports omit it (= satellite). */
+  kind?: 'satellite' | 'iptv';
 }
 export interface MatchDetails extends Match {
   watch_on: { name: string; logo: string | null } | null;

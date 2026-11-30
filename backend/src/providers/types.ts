@@ -65,6 +65,24 @@ export interface FixturesProvider {
   publicUrl(path: string): string;
 }
 
+/** One "match → IPTV channel" line announced by an IPTV service (e.g. a Telegram schedule post). */
+export interface IptvListing {
+  service: string;
+  /** Post the line came from, for traceability. */
+  postId: string;
+  home: string;
+  away: string;
+  competition: string | null;
+  /** Candidate kickoffs (ISO UTC). Usually one; two when an after-midnight time could belong to either day. */
+  kickoffs: string[];
+  channel: string;
+}
+
+export interface IptvProvider {
+  readonly name: string;
+  fetchListings(): Promise<IptvListing[]>;
+}
+
 export interface LiveScore {
   eventId: string;
   state: 'pre' | 'in' | 'post';

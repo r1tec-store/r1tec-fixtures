@@ -12,9 +12,10 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import type { Channel, Competition, Feed, Match, MatchDetails, Satellite, Team } from '../models/types.js';
-import type { FixturesProvider, LiveScore, RawCompetition, RawFixture, RawMatchDetails, RawSatellite, ScoresProvider } from '../providers/types.js';
+import type { FixturesProvider, IptvListing, IptvProvider, LiveScore, RawCompetition, RawFixture, RawMatchDetails, RawSatellite, ScoresProvider } from '../providers/types.js';
 import { logger } from '../utils/logger.js';
 import { mapLimit } from '../utils/http.js';
+import { attachIptv, mergeListings } from './iptv.js';
 import { applyStatus, buildCompetitions, buildTeams, mergeFixtures, type BaseMatch } from './normalize.js';
 
 interface Snapshot {
@@ -28,6 +29,8 @@ interface Snapshot {
   feeds: Feed[];
   /** Channel lists per detail page, persisted so a rate-limited run keeps the last good copy. */
   details?: Record<string, { at: number; value: RawMatchDetails }>;
+  /** IPTV listings (e.g. Alwan's Telegram schedule) and when they were last read. */
+  iptv?: { syncedAt: string | null; listings: IptvListing[] };
 }
 
 export interface SyncIssue {
@@ -61,7 +64,10 @@ export class DataStore {
   private scoresInflight: Promise<void> | null = null;
   private issues: SyncIssue[] = [];
   private timers: NodeJS.Timeout[] = [];
-  private syncing = { schedule: false, catalog: false };
+  private syncing = { schedule: false, catalog: false, iptv: false };
+  private iptvProvider: IptvProvider | null = null;
+  /** match id -> IPTV channels announced for it. */
+  private iptvByMatch = new Map<string, Channel[]>();
 
   constructor(
     readonly provider: FixturesProvider,
@@ -72,6 +78,12 @@ export class DataStore {
   }
 
   // ---------- lifecycle ----------
+
+  /** Merge IPTV channel listings from this provider into match channel lists. */
+  useIptv(provider: IptvProvider | null): this {
+    this.iptvProvider = provider;
+    return this;
+  }
 
   async init(): Promise<void> {
     await this.loadSnapshot();
@@ -104,6 +116,7 @@ export class DataStore {
     if (this.syncing.schedule) return;
     this.syncing.schedule = true;
     try {
+      await this.syncIptv();
       const schedule = await this.provider.fetchSchedule();
       if (schedule.length === 0 && this.snap.schedule.length > 0) {
         this.issue('warning', 'schedule sync returned 0 fixtures; keeping previous data');
@@ -158,8 +171,38 @@ export class DataStore {
     }
   }
 
+  /** Latest IPTV sync slot (config.iptvSyncHoursUtc) at or before now. */
+  private lastIptvSlot(now: number): number {
+    const day = Date.parse(new Date(now).toISOString().slice(0, 10));
+    const slots = config.iptvSyncHoursUtc.flatMap((h) => [day + h * HOUR, day - 24 * HOUR + h * HOUR]).filter((t) => t <= now);
+    return Math.max(...slots);
+  }
+
+  /** Re-read the IPTV schedule once per sync slot (default 09:00 and 21:00 UTC). Never throws. */
+  async syncIptv(force = false): Promise<void> {
+    if (!this.iptvProvider || !config.enableIptv || this.syncing.iptv) return;
+    const now = this.now();
+    const last = this.snap.iptv?.syncedAt ? Date.parse(this.snap.iptv.syncedAt) : 0;
+    if (!force && last >= this.lastIptvSlot(now)) return;
+    this.syncing.iptv = true;
+    try {
+      const fresh = await this.iptvProvider.fetchListings();
+      const listings = mergeListings(this.snap.iptv?.listings ?? [], fresh, now);
+      this.snap.iptv = { syncedAt: new Date(now).toISOString(), listings };
+      this.rebuild();
+      await this.saveSnapshot();
+      logger.info({ service: this.iptvProvider.name, fetched: fresh.length, kept: listings.length, matched: this.iptvByMatch.size }, 'iptv synced');
+    } catch (err) {
+      this.issue('warning', `iptv (${this.iptvProvider.name}) sync failed: ${String(err)}`);
+    } finally {
+      this.syncing.iptv = false;
+    }
+  }
+
   private rebuild(): void {
     this.matches = mergeFixtures(this.snap.schedule, this.snap.competitions, (p) => this.provider.publicUrl(p));
+    this.iptvByMatch = attachIptv(this.snap.iptv?.listings ?? [], this.matches.values());
+    for (const id of this.iptvByMatch.keys()) this.matches.get(id)!.has_details = true;
     this.competitions = buildCompetitions(this.snap.competitions, this.matches.values());
     this.teams = buildTeams(this.matches.values());
   }
@@ -175,6 +218,9 @@ export class DataStore {
     try {
       const snap = JSON.parse(await readFile(file, 'utf8')) as Snapshot;
       if (snap.version === 1 && snap.provider === this.provider.name) {
+        // Snapshots written before channels had a `kind` are satellite channels.
+        for (const s of snap.satellites) for (const c of s.channels) c.kind ??= 'satellite';
+        for (const d of Object.values(snap.details ?? {})) for (const c of d.value.channels) c.kind ??= 'satellite';
         this.snap = snap;
         this.details = new Map(Object.entries(snap.details ?? {}));
         this.rebuild();
@@ -319,8 +365,9 @@ export class DataStore {
     const base = this.matches.get(id);
     const d = base?.detail_path ? this.details.get(base.detail_path)?.value : undefined;
     const match = this.getMatch(id);
-    if (!match || !d) return null;
-    return { ...match, round: match.round ?? d.round ?? null, watch_on: d.watchOn ?? null, commentator: d.commentator ?? null, channels: d.channels };
+    const iptv = this.iptvByMatch.get(id) ?? [];
+    if (!match || (!d && !iptv.length)) return null;
+    return { ...match, round: match.round ?? d?.round ?? null, watch_on: d?.watchOn ?? null, commentator: d?.commentator ?? null, channels: [...iptv, ...(d?.channels ?? [])] };
   }
 
   // ---------- read API ----------
@@ -340,7 +387,10 @@ export class DataStore {
         satellites: this.snap.satellites.length,
         feeds: this.snap.feeds.length,
         cached_details: this.details.size,
+        iptv_listings: this.snap.iptv?.listings.length ?? 0,
+        iptv_matches: this.iptvByMatch.size,
       },
+      iptv_synced_at: this.snap.iptv?.syncedAt ?? null,
       recent_issues: this.issues.slice(0, 20),
     };
   }
@@ -376,7 +426,7 @@ export class DataStore {
       round: match.round ?? d?.round ?? null,
       watch_on: d?.watchOn ?? null,
       commentator: d?.commentator ?? null,
-      channels: d?.channels ?? [],
+      channels: [...(this.iptvByMatch.get(id) ?? []), ...(d?.channels ?? [])],
     };
   }
 

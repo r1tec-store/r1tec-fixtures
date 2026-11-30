@@ -3,7 +3,7 @@ import { config } from '../src/config.js';
 import { DataStore } from '../src/services/store.js';
 import type { FixturesProvider, RawCompetition, RawSatellite } from '../src/providers/types.js';
 
-const channel = { id: 'c_1', name: 'Ch', logo: null, satellite: 'Nilesat 7°W', frequency: 11054, polarization: 'H' as const, symbol_rate: 27500, tuning: null, quality: 'HD', encrypted: false, sharing_supported: false };
+const channel = { id: 'c_1', name: 'Ch', logo: null, satellite: 'Nilesat 7°W', frequency: 11054, polarization: 'H' as const, symbol_rate: 27500, tuning: null, quality: 'HD', encrypted: false, sharing_supported: false, kind: 'satellite' as const };
 
 function provider(sats: RawSatellite[], comps: RawCompetition[]): FixturesProvider {
   return {

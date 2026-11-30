@@ -15,6 +15,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../src/config.js';
 import { EspnScoresProvider } from '../src/providers/espn/index.js';
+import { AlwanProvider } from '../src/providers/alwan/index.js';
 import { FixturesOnsatProvider } from '../src/providers/fixtures-onsat/index.js';
 import { DataStore, DETAILS_WINDOW } from '../src/services/store.js';
 
@@ -22,7 +23,7 @@ const out = path.resolve(process.argv[2] ?? 'static-data');
 
 let store: DataStore;
 const provider = new FixturesOnsatProvider(config.sourceBaseUrl, (w) => store.issue('warning', w));
-store = new DataStore(provider, config.enableScores ? new EspnScoresProvider() : null);
+store = new DataStore(provider, config.enableScores ? new EspnScoresProvider() : null).useIptv(config.enableIptv ? new AlwanProvider() : null);
 
 // Reuse the previous run's snapshot (DATA_DIR, persisted by the workflow cache):
 // the 58-page catalog is only re-fetched when older than CATALOG_REFRESH_MINUTES,
@@ -70,6 +71,28 @@ for (const m of inWindow) {
   await write(`matches/${m.id}.json`, envelope(d));
   withDetails++;
 }
+
+// One-request feed for apps: the app's 3-day schedule (in its display order) with
+// broadcast channels inlined, without scores/status. Clients pick "today" in their
+// own timezone from `kickoff` (UTC).
+const schedule = matches
+  .filter((m) => m.source_order !== null && Date.parse(m.kickoff) >= now - DETAILS_WINDOW.beforeMs - 24 * 3600_000)
+  .sort((a, b) => a.source_order! - b.source_order!)
+  .map((m) => {
+    const d = store.cachedMatchDetails(m.id);
+    return {
+      id: m.id,
+      kickoff: m.kickoff,
+      home_team: { name: m.home_team.name, name_en: m.home_team.name_en, logo: m.home_team.logo },
+      away_team: { name: m.away_team.name, name_en: m.away_team.name_en, logo: m.away_team.logo },
+      competition: m.competition,
+      round: m.round,
+      watch_on: d?.watch_on ?? null,
+      commentator: d?.commentator ?? null,
+      channels: d?.channels ?? [],
+    };
+  });
+await write('schedule.json', envelope(schedule));
 
 const status = store.status();
 await write('meta.json', envelope({ exported_at: new Date().toISOString(), ...status }));

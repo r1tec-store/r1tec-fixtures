@@ -4,15 +4,24 @@ name: Deploy website to GitHub Pages
 #   1. builds the React site in static-data mode,
 #   2. runs the real sync (backend/scripts/export-static.ts) and writes the
 #      normalized data as JSON files into the site under /data,
-#   3. deploys it — on every push and every 30 minutes to keep data fresh.
+#   3. deploys it — on every push and every 2 hours (live status/scores come
+#      from ESPN in the browser, so the export only needs fixtures/channels).
 # If you also deploy the Node API somewhere, set the repository variable
 # API_BASE_URL and the site will call that live API instead of static files.
+#
+# Private source repo: GitHub Free only serves Pages from public repos. Set the
+# repository variable PAGES_REPO (e.g. "owner/fixtures-onsat-web-api") and the
+# secret PAGES_DEPLOY_TOKEN (fine-grained token, Contents: read & write on that
+# repo only). The built site + data are then pushed to PAGES_REPO's gh-pages
+# branch, and only that public repo is published.
 on:
   push:
     branches: [main]
   schedule:
-    # Off the top of the hour: GitHub delays or drops scheduled runs at :00/:30 under load.
-    - cron: "13,43 * * * *"
+    # Odd hours at :13 (off the top of the hour, which GitHub delays under load).
+    # Includes 09:13 and 21:13 UTC, right after the IPTV schedule sync slots.
+    # ~12 runs x ~2 min/day stays well inside a private repo's free Actions minutes.
+    - cron: "13 1-23/2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -28,8 +37,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      name: ${{ vars.PAGES_REPO == '' && 'github-pages' || 'public-pages-repo' }}
+      url: ${{ steps.deployment.outputs.page_url || steps.publish.outputs.url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,9 +86,36 @@ jobs:
           path: backend/data
           key: pages-snapshot-${{ github.run_id }}
 
+      - name: Disable Jekyll on the published site
+        run: touch frontend/dist/.nojekyll
+
+      # --- Option A: publish from this repo (public repo, default) ---
       - uses: actions/configure-pages@v5
+        if: vars.PAGES_REPO == ''
       - uses: actions/upload-pages-artifact@v3
+        if: vars.PAGES_REPO == ''
         with:
           path: frontend/dist
       - id: deployment
+        if: vars.PAGES_REPO == ''
         uses: actions/deploy-pages@v4
+
+      # --- Option B: this repo is private; push the built site to a public repo ---
+      - name: Publish to public repo ${{ vars.PAGES_REPO }}
+        id: publish
+        if: vars.PAGES_REPO != ''
+        env:
+          PAGES_REPO: ${{ vars.PAGES_REPO }}
+          TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::Secret PAGES_DEPLOY_TOKEN is not set"; exit 1; fi
+          cd frontend/dist
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Deploy ${GITHUB_SHA::7} ($(date -u +%FT%TZ))"
+          # One commit, force-pushed: the public repo holds only the latest site, no history and no source code.
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${PAGES_REPO}.git" gh-pages
+          owner="${PAGES_REPO%%/*}"; name="${PAGES_REPO#*/}"
+          echo "url=https://${owner,,}.github.io/${name}/" >> "$GITHUB_OUTPUT"

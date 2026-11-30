@@ -69,6 +69,8 @@ export interface Channel {
   quality: string | null;
   encrypted: boolean | null;
   sharing_supported: boolean;
+  /** "satellite" = free-to-air/encrypted satellite transponder; "iptv" = IPTV channel (no tuning data). */
+  kind: 'satellite' | 'iptv';
 }
 
 export interface MatchDetails extends Match {

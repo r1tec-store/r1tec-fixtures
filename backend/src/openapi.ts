@@ -132,6 +132,7 @@ export function openApiSpec(serverUrl: string) {
             quality: nullable({ type: 'string', example: 'HD' }),
             encrypted: nullable({ type: 'boolean' }),
             sharing_supported: { type: 'boolean' },
+            kind: { type: 'string', enum: ['satellite', 'iptv'] },
           },
         },
         Competition: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, logo: nullable({ type: 'string' }), category: nullable({ type: 'string' }), season: nullable({ type: 'string' }), match_count: { type: 'integer' } } },

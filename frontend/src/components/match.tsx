@@ -119,6 +119,7 @@ export function ChannelCard({ c }: { c: Channel }) {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
+        {c.kind === 'iptv' && <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">IPTV</span>}
         {c.sharing_supported && (
           <span title="تعمل على Sharing Info" className="text-blue">
             <Icon name="share" size={16} />

@@ -86,6 +86,7 @@ as plain JSON that any app can read (no filters, no API key):
 | File | Content |
 |---|---|
 | `/data/meta.json` | export time, counts, recent source issues |
+| `/data/schedule.json` | **for apps:** the app's schedule (today + 2 days, in its order) with channels inlined, no scores — one request |
 | `/data/matches.json` | every match (status/score as of the export) |
 | `/data/matches/<id>.json` | match + channels, for kickoffs −3 h … +78 h (today + 2 days) |
 | `/data/competitions.json`, `/data/teams.json`, `/data/feeds.json` | catalogs |
@@ -93,6 +94,28 @@ as plain JSON that any app can read (no filters, no API key):
 
 Limits of the Pages version: data is up to ~30 min old (GitHub may delay scheduled runs), there are no server-side
 filters, and GitHub pauses scheduled workflows in repos with no activity for 60 days (re-enable them in the Actions tab).
+
+### Keeping this repository private (GitHub Free)
+GitHub Free serves Pages only from public repositories. To keep the source private and the site + data public,
+the workflow can push only the built site to a separate public repository:
+
+1. Rename this repository (Settings → General), e.g. to `fixtures-onsat-web-api-src`.
+2. Create a new **public**, empty repository with the old name, `fixtures-onsat-web-api`, so the URL stays the same.
+3. Create a fine-grained token (GitHub → Settings → Developer settings → Fine-grained tokens): *Only select repositories* →
+   the public repo, permission *Contents: Read and write*. In the private repo add it as the Actions secret `PAGES_DEPLOY_TOKEN`,
+   and add the Actions variable `PAGES_REPO` = `<owner>/fixtures-onsat-web-api`.
+4. Run *Deploy website to GitHub Pages* once (Actions → Run workflow). It creates the `gh-pages` branch in the public repo.
+5. In the public repo: Settings → Pages → *Deploy from a branch* → `gh-pages` / `(root)`.
+6. Make the source repository private (Settings → General → Danger zone).
+
+The public repo only ever holds the latest built site (one force-pushed commit), never the source.
+
+### IPTV channels (Alwan Sports)
+At 09:00 and 21:00 UTC (`IPTV_SYNC_HOURS_UTC`) the sync reads the public preview of the Telegram channel
+`t.me/s/AlwanSports` and parses its text schedule posts (`home🆚away 8:45pm الوان3`, Makkah time). Each line is attached
+to an existing match at the same kickoff (±20 min) with matching team names; lines for matches the fixtures source
+does not list are ignored. The channels appear first in that match's channel list with `"kind": "iptv"` (no tuning data).
+Image-only posts are not read.
 
 ### Full REST API (Node host)
 For live scores, filters, timezones and `/docs`, deploy the API (it serves the website too):

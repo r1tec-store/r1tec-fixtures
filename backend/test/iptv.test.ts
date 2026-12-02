@@ -34,10 +34,10 @@ describe('Alwan Telegram parser', () => {
 
   it('reads every match line of text posts, converting Makkah time to UTC', () => {
     expect(listings.map((l) => [l.home, l.away, l.kickoffs[0], l.channel, l.competition])).toEqual([
-      ['غلطةسراي', 'أ.فيلا', '2026-11-24T17:45:00.000Z', 'ألوان 3', 'دوري أبطال أوروبا'],
-      ['ريال مدريد', 'آيندهوفن', '2026-11-24T20:00:00.000Z', 'ألوان 1', 'دوري أبطال أوروبا'],
-      ['الرفاع', 'الزوراء', '2026-11-24T14:30:00.000Z', 'ألوان 3', 'دوري أبطال الخليج'],
-      ['الأرجنتين', 'أوروغواي', '2026-11-23T23:00:00.000Z', 'ألوان 1', 'مباريات ودية'],
+      ['غلطةسراي', 'أ.فيلا', '2026-11-24T17:45:00.000Z', 'ALWAN SPORT 3', 'دوري أبطال أوروبا'],
+      ['ريال مدريد', 'آيندهوفن', '2026-11-24T20:00:00.000Z', 'ALWAN SPORT 1', 'دوري أبطال أوروبا'],
+      ['الرفاع', 'الزوراء', '2026-11-24T14:30:00.000Z', 'ALWAN SPORT 3', 'دوري أبطال الخليج'],
+      ['الأرجنتين', 'أوروغواي', '2026-11-23T23:00:00.000Z', 'ALWAN SPORT 1', 'مباريات ودية'],
     ]);
   });
 
@@ -63,14 +63,14 @@ describe('matching listings to known matches', () => {
     ];
     const byMatch = attachIptv(parseAlwanPage(page), matches);
     expect(byMatch.size).toBe(2);
-    expect(byMatch.get(matches[0]!.id)!.map((c) => [c.name, c.kind])).toEqual([['ألوان 3', 'iptv']]);
-    expect(byMatch.get(matches[1]!.id)!.map((c) => c.name)).toEqual(['ألوان 1']);
+    expect(byMatch.get(matches[0]!.id)!.map((c) => [c.name, c.kind])).toEqual([['ALWAN SPORT 3', 'iptv']]);
+    expect(byMatch.get(matches[1]!.id)!.map((c) => c.name)).toEqual(['ALWAN SPORT 1']);
   });
 
   it('lets a newer post replace the channel announced for the same match', () => {
-    const old: IptvListing = { service: 'alwan', postId: 'AlwanSports/10', home: 'أ', away: 'ب', competition: null, kickoffs: ['2026-11-24T20:00:00.000Z'], channel: 'ألوان 1' };
-    const merged = mergeListings([old], [{ ...old, postId: 'AlwanSports/11', channel: 'ألوان 4' }], Date.parse('2026-11-24T10:00:00Z'));
-    expect(merged.map((l) => l.channel)).toEqual(['ألوان 4']);
+    const old: IptvListing = { service: 'alwan', postId: 'AlwanSports/10', home: 'أ', away: 'ب', competition: null, kickoffs: ['2026-11-24T20:00:00.000Z'], channel: 'ALWAN SPORT 1' };
+    const merged = mergeListings([old], [{ ...old, postId: 'AlwanSports/11', channel: 'ALWAN SPORT 4' }], Date.parse('2026-11-24T10:00:00Z'));
+    expect(merged.map((l) => l.channel)).toEqual(['ALWAN SPORT 4']);
     expect(mergeListings([old], [], Date.parse('2026-11-28T10:00:00Z'))).toEqual([]); // stale
   });
 });
@@ -93,7 +93,7 @@ describe('DataStore IPTV sync', () => {
     await store.syncSchedule();
     const m = store.allMatches()[0]!;
     expect(m.has_details).toBe(true);
-    expect(store.cachedMatchDetails(m.id)!.channels.map((c) => c.name)).toEqual(['ألوان 1']);
+    expect(store.cachedMatchDetails(m.id)!.channels.map((c) => c.name)).toEqual(['ALWAN SPORT 1']);
 
     now += 3 * 3600_000; // 03:30 UTC: still the 00:00 slot
     await store.syncSchedule();
@@ -109,7 +109,7 @@ describe('false positives', () => {
     expect(nameSimilarity('آميد', 'بيراميدز')).toBeLessThan(0.75);
     const pub = (p: string) => p;
     const pyramids = toBaseMatch(fx('بيراميدز', 'المغرب الفاسي', '2026-11-28T16:00:00.000Z'), pub);
-    const listing: IptvListing = { service: 'alwan', postId: 'AlwanSports/1', home: 'غازي', away: 'آميد', competition: 'الدوري التركي', kickoffs: ['2026-11-28T16:00:00.000Z'], channel: 'ألوان 9' };
+    const listing: IptvListing = { service: 'alwan', postId: 'AlwanSports/1', home: 'غازي', away: 'آميد', competition: 'الدوري التركي', kickoffs: ['2026-11-28T16:00:00.000Z'], channel: 'ALWAN SPORT 9' };
     expect(attachIptv([listing], [pyramids]).size).toBe(0);
   });
 });
@@ -119,7 +119,7 @@ describe('Alwan schedule images', () => {
 
   it('dates the table by the printed weekday, also when posted after midnight Makkah time', () => {
     const before = imageListings({ id: 'A/789', publishedAt: '2026-12-01T20:27:18+00:00' }, { table: true, weekday: 3, rows });
-    expect(before[0]).toMatchObject({ kickoffs: ['2026-12-02T20:30:00.000Z'], channel: 'ألوان 1' });
+    expect(before[0]).toMatchObject({ kickoffs: ['2026-12-02T20:30:00.000Z'], channel: 'ALWAN SPORT 1' });
     const after = imageListings({ id: 'A/788', publishedAt: '2026-11-30T23:01:02+00:00' }, { table: true, weekday: 2, rows });
     expect(after[0]!.kickoffs).toEqual(['2026-12-01T20:30:00.000Z']);
   });

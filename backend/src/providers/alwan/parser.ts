@@ -84,7 +84,7 @@ export function imageListings(post: Pick<ImagePost, 'id' | 'publishedAt'>, s: Im
     const [h, min] = r.time.split(':').map(Number) as [number, number];
     const hour = (h % 12) + (r.ampm === 'p' ? 12 : 0);
     const kickoffs = days.flatMap((d) => (r.ampm === 'a' && hour < 6 ? [toUtc(d, hour, min), toUtc(d, hour, min, 1)] : [toUtc(d, hour, min)]));
-    return { service: SERVICE, postId: post.id, home: clean(r.home), away: clean(r.away), competition: null, kickoffs: [...new Set(kickoffs)], channel: `ألوان ${r.channel}` };
+    return { service: SERVICE, postId: post.id, home: clean(r.home), away: clean(r.away), competition: null, kickoffs: [...new Set(kickoffs)], channel: `ALWAN SPORT ${r.channel}` };
   });
 }
 
@@ -132,7 +132,7 @@ export function parseSchedulePost(post: TelegramPost): IptvListing[] {
     const minute = Number(m[4]);
     // "2:00am" under tomorrow's list is ambiguous (that night or the next): keep both, matching picks the real one.
     const kickoffs = m[5] === 'a' && hour < 6 ? [toUtc(day, hour, minute), toUtc(day, hour, minute, 1)] : [toUtc(day, hour, minute)];
-    out.push({ service: SERVICE, postId: post.id, home, away, competition, kickoffs, channel: `ألوان ${num}` });
+    out.push({ service: SERVICE, postId: post.id, home, away, competition, kickoffs, channel: `ALWAN SPORT ${num}` });
   }
   return out;
 }

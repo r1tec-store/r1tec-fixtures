@@ -219,6 +219,8 @@ export class DataStore {
     try {
       const snap = JSON.parse(await readFile(file, 'utf8')) as Snapshot;
       if (snap.version === 1 && snap.provider === this.provider.name) {
+        // Listings saved before the Alwan channels were renamed.
+        for (const l of snap.iptv?.listings ?? []) l.channel = l.channel.replace(/^ألوان /, 'ALWAN SPORT ');
         // Snapshots written before channels had a `kind` are satellite channels.
         for (const s of snap.satellites) for (const c of s.channels) c.kind ??= 'satellite';
         for (const d of Object.values(snap.details ?? {})) for (const c of d.value.channels) c.kind ??= 'satellite';

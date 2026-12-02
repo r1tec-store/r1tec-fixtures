@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { config } from '../src/config.js';
-import { parseAlwanPage } from '../src/providers/alwan/parser.js';
+import { AlwanProvider } from '../src/providers/alwan/index.js';
+import { imageListings, parseAlwanPage } from '../src/providers/alwan/parser.js';
 import type { FixturesProvider, IptvListing, RawFixture } from '../src/providers/types.js';
 import { attachIptv, mergeListings, nameSimilarity } from '../src/services/iptv.js';
 import { toBaseMatch } from '../src/services/normalize.js';
@@ -110,5 +111,38 @@ describe('false positives', () => {
     const pyramids = toBaseMatch(fx('بيراميدز', 'المغرب الفاسي', '2026-11-28T16:00:00.000Z'), pub);
     const listing: IptvListing = { service: 'alwan', postId: 'AlwanSports/1', home: 'غازي', away: 'آميد', competition: 'الدوري التركي', kickoffs: ['2026-11-28T16:00:00.000Z'], channel: 'ألوان 9' };
     expect(attachIptv([listing], [pyramids]).size).toBe(0);
+  });
+});
+
+describe('Alwan schedule images', () => {
+  const rows = [{ time: '11:30', ampm: 'p', channel: '1', home: 'برشلونة', away: 'أتلتيكو مدريد' }];
+
+  it('dates the table by the printed weekday, also when posted after midnight Makkah time', () => {
+    const before = imageListings({ id: 'A/789', publishedAt: '2026-12-01T20:27:18+00:00' }, { table: true, weekday: 3, rows });
+    expect(before[0]).toMatchObject({ kickoffs: ['2026-12-02T20:30:00.000Z'], channel: 'ألوان 1' });
+    const after = imageListings({ id: 'A/788', publishedAt: '2026-11-30T23:01:02+00:00' }, { table: true, weekday: 2, rows });
+    expect(after[0]!.kickoffs).toEqual(['2026-12-01T20:30:00.000Z']);
+  });
+
+  it('keeps both days without a weekday and ignores adverts and stale tables', () => {
+    const post = { id: 'A/1', publishedAt: '2026-12-01T20:27:18+00:00' };
+    expect(imageListings(post, { table: true, weekday: null, rows })[0]!.kickoffs).toHaveLength(2);
+    expect(imageListings(post, { table: false })).toEqual([]);
+    expect(imageListings(post, { table: true, weekday: 6, rows })).toEqual([]);
+  });
+
+  const img = (n: number) =>
+    `<div class="tgme_widget_message" data-post="A/${n}"><a class="tgme_widget_message_photo_wrap" style="width:800px;background-image:url('https://cdn4.telesco.pe/file/${n}.jpg')"></a><time datetime="2026-12-01T20:27:18+00:00"></time></div>`;
+
+  it('reads only the newest table, skips adverts, and flags failed reads for retry', async () => {
+    vi.stubGlobal('fetch', async () => new Response(img(1) + img(2) + img(3)));
+    const seen: string[] = [];
+    const ok = new AlwanProvider('A', async (u) => (seen.push(u.slice(-5)), u.includes('/3.') ? { table: false } : { table: true, weekday: 3, rows }));
+    expect((await ok.fetchListings()).map((l) => l.postId)).toEqual(['A/2']);
+    expect(seen).toEqual(['3.jpg', '2.jpg']);
+    const bad = new AlwanProvider('A', async () => Promise.reject(new Error('no python')));
+    expect(await bad.fetchListings()).toEqual([]);
+    expect(bad.complete).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

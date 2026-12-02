@@ -36,6 +36,58 @@ export function parseTelegramPage(html: string): TelegramPost[] {
   return out;
 }
 
+export interface ImagePost {
+  id: string;
+  publishedAt: string;
+  urls: string[];
+}
+
+/** Posts with photos, newest first. Only Telegram's own image hosts are accepted. */
+export function parseImagePosts(html: string): ImagePost[] {
+  const $ = cheerio.load(html);
+  const out: ImagePost[] = [];
+  $('.tgme_widget_message').each((_, el) => {
+    const node = $(el);
+    const id = node.attr('data-post');
+    const publishedAt = node.find('time[datetime]').first().attr('datetime');
+    const urls = node
+      .find('.tgme_widget_message_photo_wrap')
+      .map((__, a) => $(a).attr('style')?.match(/background-image:url\('([^']+)'\)/)?.[1])
+      .get()
+      .filter((u) => /^https:\/\/[\w.-]+\.(telesco\.pe|telegram-cdn\.org|cdn-telegram\.org)\//.test(u));
+    if (id && publishedAt && urls.length) out.push({ id, publishedAt, urls });
+  });
+  return out.sort((a, b) => Number(b.id.split('/')[1]) - Number(a.id.split('/')[1]));
+}
+
+/** Output of ocr/read_schedule.py. */
+export interface ImageSchedule {
+  table: boolean;
+  weekday?: number | null;
+  seen?: number;
+  rows?: Array<{ time: string; ampm: string; channel: string; home: string; away: string }>;
+}
+
+/**
+ * Listings of a schedule image. It is posted the evening before (or after
+ * midnight on the day itself), so both days are candidates unless the weekday
+ * printed on it settles which one.
+ */
+export function imageListings(post: Pick<ImagePost, 'id' | 'publishedAt'>, s: ImageSchedule): IptvListing[] {
+  if (!s.table) return [];
+  let days = [makkahDate(post.publishedAt, 1), makkahDate(post.publishedAt)];
+  if (s.weekday != null) {
+    days = days.filter((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === s.weekday);
+    if (!days.length) return []; // an old or unrelated table
+  }
+  return (s.rows ?? []).map((r) => {
+    const [h, min] = r.time.split(':').map(Number) as [number, number];
+    const hour = (h % 12) + (r.ampm === 'p' ? 12 : 0);
+    const kickoffs = days.flatMap((d) => (r.ampm === 'a' && hour < 6 ? [toUtc(d, hour, min), toUtc(d, hour, min, 1)] : [toUtc(d, hour, min)]));
+    return { service: SERVICE, postId: post.id, home: clean(r.home), away: clean(r.away), competition: null, kickoffs: [...new Set(kickoffs)], channel: `ألوان ${r.channel}` };
+  });
+}
+
 /** Strip flags/emoji/decoration, keep letters, digits, spaces and dots ("أ.فيلا"). */
 const clean = (s: string) => s.replace(/[^\p{L}\p{N}\s.]/gu, '').replace(/\s+/g, ' ').trim();
 

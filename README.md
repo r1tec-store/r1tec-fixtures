@@ -115,7 +115,8 @@ At 00:00 and 12:00 UTC (`IPTV_SYNC_HOURS_UTC`) the sync reads the public preview
 `t.me/s/AlwanSports` and parses its text schedule posts (`home🆚away 8:45pm الوان3`, Makkah time). Each line is attached
 to an existing match at the same kickoff (±20 min) with matching team names; lines for matches the fixtures source
 does not list are ignored. The channels appear first in that match's channel list with `"kind": "iptv"` (no tuning data).
-Image-only posts are not read.
+With `OCR_PYTHON` set (a Python with `backend/ocr/requirements.txt`), the newest schedule **image** is read too, using the
+open-source RapidOCR. Adverts and posters are skipped, and a row counts only when two models agree on its channel number.
 
 ### Full REST API (Node host)
 For live scores, filters, timezones and `/docs`, deploy the API (it serves the website too):

@@ -60,6 +60,8 @@ export const config = {
   /** IPTV channel listings (Alwan Sports Telegram schedule) merged into match channel lists. */
   enableIptv: bool('ENABLE_IPTV', true),
   alwanTelegramChannel: process.env.ALWAN_TELEGRAM_CHANNEL ?? 'AlwanSports',
+  /** Python with backend/ocr/requirements.txt installed; empty = image schedules are not read. */
+  ocrPython: process.env.OCR_PYTHON ?? '',
   /** UTC hours after which the IPTV schedule is re-read (once per slot). Default 00:00 and 12:00 UTC; Alwan posts tomorrow's list ~20:00–21:00 UTC. */
   iptvSyncHoursUtc: list('IPTV_SYNC_HOURS_UTC').map(Number).filter((h) => h >= 0 && h < 24),
 };

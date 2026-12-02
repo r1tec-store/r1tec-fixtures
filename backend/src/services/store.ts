@@ -188,7 +188,8 @@ export class DataStore {
     try {
       const fresh = await this.iptvProvider.fetchListings();
       const listings = mergeListings(this.snap.iptv?.listings ?? [], fresh, now);
-      this.snap.iptv = { syncedAt: new Date(now).toISOString(), listings };
+      const syncedAt = this.iptvProvider.complete === false ? (this.snap.iptv?.syncedAt ?? null) : new Date(now).toISOString();
+      this.snap.iptv = { syncedAt, listings };
       this.rebuild();
       await this.saveSnapshot();
       logger.info({ service: this.iptvProvider.name, fetched: fresh.length, kept: listings.length, matched: this.iptvByMatch.size }, 'iptv synced');

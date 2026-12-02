@@ -81,6 +81,8 @@ export interface IptvListing {
 export interface IptvProvider {
   readonly name: string;
   fetchListings(): Promise<IptvListing[]>;
+  /** False when the last fetch was partial (e.g. image reading failed): the store then retries on its next sync. */
+  readonly complete?: boolean;
 }
 
 export interface LiveScore {

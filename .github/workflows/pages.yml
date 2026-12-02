@@ -4,7 +4,7 @@ name: Deploy website to GitHub Pages
 #   1. builds the React site in static-data mode,
 #   2. runs the real sync (backend/scripts/export-static.ts) and writes the
 #      normalized data as JSON files into the site under /data,
-#   3. deploys it — on every push and every 2 hours (live status/scores come
+#   3. deploys it — on every push and every 90 minutes (live status/scores come
 #      from ESPN in the browser, so the export only needs fixtures/channels).
 # If you also deploy the Node API somewhere, set the repository variable
 # API_BASE_URL and the site will call that live API instead of static files.
@@ -18,10 +18,11 @@ on:
   push:
     branches: [main]
   schedule:
-    # At :13 (off the top of the hour, which GitHub delays under load).
-    # Even hours at :13, so 00:13 and 12:13 UTC run right after the IPTV schedule sync slots.
-    # ~12 runs x ~2 min/day stays well inside a private repo's free Actions minutes.
-    - cron: "13 */2 * * *"
+    # Every 90 min = 16 runs/day. Budget: 2000 free minutes / 31 days = 64 min/day;
+    # 16 runs x ~3 min = ~48, leaving the rest for pushes and the daily source check.
+    # Includes 00:13 and 12:13, right after the IPTV sync slots.
+    - cron: "13 */3 * * *"
+    - cron: "43 1-23/3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +37,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: ${{ vars.PAGES_REPO == '' && 'github-pages' || 'public-pages-repo' }}
       url: ${{ steps.deployment.outputs.page_url || steps.publish.outputs.url }}
@@ -69,6 +71,32 @@ jobs:
           path: backend/data
           key: pages-snapshot-${{ github.run_id }}
           restore-keys: pages-snapshot-
+
+      # Open-source OCR for Alwan schedules posted as images. If this setup fails,
+      # the export still runs with text posts only.
+      - id: py
+        if: vars.API_BASE_URL == ''
+        continue-on-error: true
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/ocr/requirements.txt
+      - id: ocr
+        if: vars.API_BASE_URL == '' && steps.py.outcome == 'success'
+        continue-on-error: true
+        run: |
+          pip install -q -r backend/ocr/requirements.txt
+          mkdir -p "$HOME/ocr-models"
+          echo "OCR_MODEL_DIR=$HOME/ocr-models" >> "$GITHUB_ENV"
+          echo "OCR_PYTHON=${{ steps.py.outputs.python-path }}" >> "$GITHUB_ENV"
+      - name: OCR models
+        if: vars.API_BASE_URL == '' && steps.ocr.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: ~/ocr-models
+          key: ocr-models-${{ hashFiles('backend/ocr/*') }}
 
       - name: Export data from the original sources
         if: vars.API_BASE_URL == ''

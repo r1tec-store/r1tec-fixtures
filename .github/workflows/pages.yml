@@ -17,9 +17,10 @@ name: Deploy website to GitHub Pages
 on:
   push:
     branches: [main]
+  # The real clock is the `next` job below: every run starts the next one ~10 min
+  # later, because GitHub's own scheduler skips most frequent cron runs. The cron
+  # is only a backup that restarts the chain if it ever stops.
   schedule:
-    # Every 10 minutes (public repo: Actions minutes are free). Off :00/:30, which
-    # GitHub delays under load; GitHub may still skip some scheduled runs.
     - cron: "4-59/10 * * * *"
   workflow_dispatch:
     inputs:
@@ -32,6 +33,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write # lets a run start the next one (workflow_dispatch)
 
 concurrency:
   group: pages
@@ -43,7 +45,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: ${{ vars.PAGES_REPO == '' && 'github-pages' || 'public-pages-repo' }}
-      url: ${{ steps.deployment.outputs.page_url || steps.publish.outputs.url }}
+      url: ${{ steps.deploy_first.outputs.page_url || steps.deployment.outputs.page_url || steps.publish.outputs.url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -127,8 +129,16 @@ jobs:
         if: vars.PAGES_REPO == ''
         with:
           path: frontend/dist
-      - id: deployment
+      - id: deploy_first
         if: vars.PAGES_REPO == ''
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      # GitHub's Pages service sometimes fails transiently ("No artifacts named github-pages"); try once more.
+      - name: Wait before retrying the deploy
+        if: vars.PAGES_REPO == '' && steps.deploy_first.outcome == 'failure'
+        run: sleep 45
+      - id: deployment
+        if: vars.PAGES_REPO == '' && steps.deploy_first.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       # --- Option B: this repo is private; push the built site to a public repo ---
@@ -150,3 +160,21 @@ jobs:
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${PAGES_REPO}.git" gh-pages
           owner="${PAGES_REPO%%/*}"; name="${PAGES_REPO#*/}"
           echo "url=https://${owner,,}.github.io/${name}/" >> "$GITHUB_OUTPUT"
+
+  # Self-scheduling: wait, then start the next run, whatever this run's result was.
+  # Only one run is ever active (concurrency group "pages"), and a newer queued run
+  # replaces an older one, so pushes and the backup cron never multiply the chain.
+  next:
+    needs: deploy
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait until the next sync is due
+        run: sleep "${SYNC_INTERVAL_SECONDS:-480}"
+        env:
+          SYNC_INTERVAL_SECONDS: ${{ vars.SYNC_INTERVAL_SECONDS }}
+      - name: Start the next sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

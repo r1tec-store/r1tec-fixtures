@@ -78,9 +78,12 @@ export interface IptvListing {
   channel: string;
 }
 
+export type ImageCache = Record<string, IptvListing[] | null>;
+
 export interface IptvProvider {
   readonly name: string;
-  fetchListings(): Promise<IptvListing[]>;
+  /** `images`: per-image results from earlier syncs (null = not a schedule); the provider updates it in place. */
+  fetchListings(images?: ImageCache): Promise<IptvListing[]>;
   /** False when the last fetch was partial (e.g. image reading failed): the store then retries on its next sync. */
   readonly complete?: boolean;
 }

@@ -2,7 +2,7 @@
 # New -> Blueprint -> pick this repo. Auto-deploys on every push to main.
 services:
   - type: web
-    name: fixtures-onsat-web-api
+    name: r1tec-fixtures
     runtime: docker
     plan: free
     healthCheckPath: /health

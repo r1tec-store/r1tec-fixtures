@@ -1,16 +1,16 @@
-# Fixtures ONSAT — Web App & Football Data API
+# R1TEC Fixtures — Web App & Football Data API
 
 A web reconstruction of the **Fixtures ONSAT** Android app (`on.sat.fixtures` 2.0.0), plus an independent,
 provider-agnostic **REST API** for football fixtures, live status/scores and **satellite broadcast channels**
 (frequency, polarization, symbol rate, encryption). Any app can use it, for example an IPTV player.
 
-- **Website:** https://r1tec-store.github.io/fixtures-onsat-web-api/ — React + Vite + Tailwind, Arabic RTL, light/dark, mobile → desktop.
+- **Website:** https://r1tec-store.github.io/r1tec-fixtures/ — React + Vite + Tailwind, Arabic RTL, light/dark, mobile → desktop.
 - **API:** Node + Express + TypeScript, `/api/v1`, OpenAPI 3 + Swagger UI at `/docs`.
 - **Data:** the public pages the app's WebView loads (`fixturessat.blogspot.com`), normalized. Live scores come from ESPN's public scoreboard.
   See [docs/REVERSE_ENGINEERING_REPORT.md](docs/REVERSE_ENGINEERING_REPORT.md) for how this was found and verified.
 
 ```
-fixtures-onsat-web-api/
+r1tec-fixtures/
 ├── backend/           Express API (TypeScript)
 │   ├── src/providers/     fixtures-onsat (HTML parsers) · espn (scores)   ← swap data sources here
 │   ├── src/services/      normalize.ts (raw → public model) · store.ts (sync, cache, snapshot)
@@ -76,7 +76,7 @@ Everything is set through environment variables. See [.env.example](.env.example
 ## Deployment
 
 ### GitHub Pages (website, no server needed)
-**Live site:** https://r1tec-store.github.io/fixtures-onsat-web-api/
+**Live site:** https://r1tec-store.github.io/r1tec-fixtures/
 
 GitHub Pages cannot run Node, so `.github/workflows/pages.yml` does the sync inside GitHub Actions instead.
 On every push and **every 30 minutes** it builds the site in static-data mode (`VITE_STATIC_DATA=true`), runs
@@ -95,28 +95,21 @@ as plain JSON that any app can read (no filters, no API key):
 Limits of the Pages version: data is up to ~30 min old (GitHub may delay scheduled runs), there are no server-side
 filters, and GitHub pauses scheduled workflows in repos with no activity for 60 days (re-enable them in the Actions tab).
 
-### Keeping this repository private (GitHub Free)
-GitHub Free serves Pages only from public repositories. To keep the source private and the site + data public,
-the workflow can push only the built site to a separate public repository:
-
-1. Rename this repository (Settings → General), e.g. to `fixtures-onsat-web-api-src`.
-2. Create a new **public**, empty repository with the old name, `fixtures-onsat-web-api`, so the URL stays the same.
-3. Create a fine-grained token (GitHub → Settings → Developer settings → Fine-grained tokens): *Only select repositories* →
-   the public repo, permission *Contents: Read and write*. In the private repo add it as the Actions secret `PAGES_DEPLOY_TOKEN`,
-   and add the Actions variable `PAGES_REPO` = `<owner>/fixtures-onsat-web-api`.
-4. Run *Deploy website to GitHub Pages* once (Actions → Run workflow). It creates the `gh-pages` branch in the public repo.
-5. In the public repo: Settings → Pages → *Deploy from a branch* → `gh-pages` / `(root)`.
-6. Make the source repository private (Settings → General → Danger zone).
-
-The public repo only ever holds the latest built site (one force-pushed commit), never the source.
+### Publishing from a private repository (optional)
+GitHub Free serves Pages only from public repositories. To publish from a private repo, set the Actions variable
+`PAGES_REPO` = `<owner>/<public-repo>` and the secret `PAGES_DEPLOY_TOKEN` (fine-grained token, *Contents: Read and write*
+on that repo only): the workflow then force-pushes just the built site to that repo's `gh-pages` branch. Without
+`PAGES_REPO` the site is published from this repository.
 
 ### IPTV channels (Alwan Sports)
-At 00:00 and 12:00 UTC (`IPTV_SYNC_HOURS_UTC`) the sync reads the public preview of the Telegram channel
+On every sync, at most every `IPTV_REFRESH_MINUTES` (20), the sync reads the public preview of the Telegram channel
 `t.me/s/AlwanSports` and parses its text schedule posts (`home🆚away 8:45pm الوان3`, Makkah time). Each line is attached
 to an existing match at the same kickoff (±20 min) with matching team names; lines for matches the fixtures source
 does not list are ignored. The channels appear first in that match's channel list with `"kind": "iptv"` (no tuning data).
 With `OCR_PYTHON` set (a Python with `backend/ocr/requirements.txt`), the newest schedule **image** is read too, using the
 open-source RapidOCR. Adverts and posters are skipped, and a row counts only when two models agree on its channel number.
+Each image is read once (results are kept in the snapshot), so tomorrow's list, posted the evening before, is on the
+site minutes after it appears.
 
 ### Full REST API (Node host)
 For live scores, filters, timezones and `/docs`, deploy the API (it serves the website too):

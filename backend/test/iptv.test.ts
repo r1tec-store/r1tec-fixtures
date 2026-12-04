@@ -76,9 +76,10 @@ describe('matching listings to known matches', () => {
 });
 
 describe('DataStore IPTV sync', () => {
-  it('reads the Telegram schedule once per slot and adds the channels to match details', async () => {
+  it('re-reads the Telegram schedule every IPTV_REFRESH_MINUTES and adds the channels to match details', async () => {
     config.dataDir = '';
-    let now = Date.parse('2026-11-24T00:30:00Z');
+    config.iptvRefreshMin = 20;
+    let now = Date.parse('2026-11-23T21:30:00Z');
     let calls = 0;
     const provider: FixturesProvider = {
       name: 'test',
@@ -95,10 +96,10 @@ describe('DataStore IPTV sync', () => {
     expect(m.has_details).toBe(true);
     expect(store.cachedMatchDetails(m.id)!.channels.map((c) => c.name)).toEqual(['ALWAN SPORT 1']);
 
-    now += 3 * 3600_000; // 03:30 UTC: still the 00:00 slot
+    now += 10 * 60_000; // too soon
     await store.syncSchedule();
     expect(calls).toBe(1);
-    now = Date.parse('2026-11-24T12:05:00Z'); // next slot (12:00)
+    now += 15 * 60_000; // 25 min after the first read
     await store.syncSchedule();
     expect(calls).toBe(2);
   });
@@ -140,6 +141,12 @@ describe('Alwan schedule images', () => {
     const ok = new AlwanProvider('A', async (u) => (seen.push(u.slice(-5)), u.includes('/3.') ? { table: false } : { table: true, weekday: 3, rows }));
     expect((await ok.fetchListings()).map((l) => l.postId)).toEqual(['A/2']);
     expect(seen).toEqual(['3.jpg', '2.jpg']);
+    // With the results remembered, the next sync reads no image at all.
+    const images = {};
+    await ok.fetchListings(images);
+    seen.length = 0;
+    expect((await ok.fetchListings(images)).map((l) => l.postId)).toEqual(['A/2']);
+    expect(seen).toEqual([]);
     const bad = new AlwanProvider('A', async () => Promise.reject(new Error('no python')));
     expect(await bad.fetchListings()).toEqual([]);
     expect(bad.complete).toBe(false);

@@ -1,4 +1,4 @@
-/** Typed client for the Fixtures ONSAT REST API (same contract third-party apps use). */
+/** Typed client for the R1TEC Fixtures REST API (same contract third-party apps use). */
 
 export type MatchStatus = 'upcoming' | 'live' | 'halftime' | 'finished' | 'postponed' | 'cancelled';
 

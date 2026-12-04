@@ -12,7 +12,7 @@ const provider = new FixturesOnsatProvider(config.sourceBaseUrl, (w) => store.is
 store = new DataStore(provider, config.enableScores ? new EspnScoresProvider() : null).useIptv(config.enableIptv ? new AlwanProvider() : null);
 
 await store.init();
-const server = createApp(store).listen(config.port, () => logger.info({ port: config.port }, 'Fixtures ONSAT API listening'));
+const server = createApp(store).listen(config.port, () => logger.info({ port: config.port }, 'R1TEC Fixtures API listening'));
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {
   process.on(sig, () => {

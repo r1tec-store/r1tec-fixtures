@@ -1,5 +1,5 @@
 {
-  "name": "fixtures-onsat-web-api",
+  "name": "r1tec-fixtures",
   "version": "1.0.0",
   "private": true,
   "description": "Web reconstruction of the Fixtures ONSAT app plus a reusable, provider-agnostic football fixtures & broadcast-channels REST API.",

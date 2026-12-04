@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { config } from '../../config.js';
 import { fetchText } from '../../utils/http.js';
 import { logger } from '../../utils/logger.js';
-import type { IptvListing, IptvProvider } from '../types.js';
+import type { ImageCache, IptvListing, IptvProvider } from '../types.js';
 import { imageListings, parseAlwanPage, parseImagePosts, type ImageSchedule } from './parser.js';
 
 const run = promisify(execFile);
@@ -41,23 +41,30 @@ export class AlwanProvider implements IptvProvider {
     private readonly read: ((url: string) => Promise<ImageSchedule>) | null = config.ocrPython ? readImage : null,
   ) {}
 
-  async fetchListings(): Promise<IptvListing[]> {
+  async fetchListings(images: ImageCache = {}): Promise<IptvListing[]> {
     const html = await fetchText(`https://t.me/s/${encodeURIComponent(this.channel)}`);
     this.complete = true;
-    return [...parseAlwanPage(html), ...(await this.latestImage(html))];
+    return [...parseAlwanPage(html), ...(await this.latestImage(html, images))];
   }
 
-  /** Newest image that is a match table; adverts are skipped. A failed read is retried on the next sync. */
-  private async latestImage(html: string): Promise<IptvListing[]> {
+  /**
+   * Newest image that is a match table; adverts are skipped. Each image is read
+   * once: the result (or "not a table") goes into `images`, which the caller
+   * persists, so frequent syncs cost one page request. A failed read is retried.
+   */
+  private async latestImage(html: string, images: ImageCache): Promise<IptvListing[]> {
     if (!this.read) return [];
     try {
-      const images = parseImagePosts(html).flatMap((p) => p.urls.map((url) => ({ p, url })));
-      for (const { p, url } of images.slice(0, MAX_IMAGES)) {
-        const s = await this.read(url);
-        if (!s.table) continue;
-        const listings = imageListings(p, s);
-        logger.info({ post: p.id, seen: s.seen, read: listings.length }, 'alwan schedule image read');
-        return listings;
+      const all = parseImagePosts(html).flatMap((p) => p.urls.map((url, i) => ({ p, url, key: `${p.id}#${i}` })));
+      for (const key of Object.keys(images)) if (!all.some((x) => x.key === key)) delete images[key];
+      for (const { p, url, key } of all.slice(0, MAX_IMAGES)) {
+        if (!(key in images)) {
+          const s = await this.read(url);
+          images[key] = s.table ? imageListings(p, s) : null;
+          if (s.table) logger.info({ post: p.id, seen: s.seen, read: images[key]!.length }, 'alwan schedule image read');
+        }
+        const listings = images[key];
+        if (listings) return listings;
       }
     } catch (err) {
       this.complete = false;

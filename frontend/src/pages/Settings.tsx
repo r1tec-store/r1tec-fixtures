@@ -56,7 +56,7 @@ export function About() {
           <>
             <SectionTitle>ملفات JSON الثابتة (GitHub Pages)</SectionTitle>
             <p>
-              هذه النسخة مستضافة على GitHub Pages وتُحدَّث تلقائيًا كل 30 دقيقة تقريبًا. يمكن قراءة البيانات مباشرة من الملفات التالية (بدون فلاتر):
+              هذه النسخة مستضافة على GitHub Pages وتُحدَّث تلقائيًا كل 10 دقائق تقريبًا. يمكن قراءة البيانات مباشرة من الملفات التالية (بدون فلاتر):
             </p>
             <Code>{`GET ${dataBase}/meta.json
 GET ${dataBase}/schedule.json         # app schedule (today + 2 days) with channels, one request
@@ -70,7 +70,7 @@ GET ${dataBase}/feeds.json`}</Code>
             <p className="text-muted">للفلاتر والمناطق الزمنية والنتائج الفورية، شغّل واجهة REST الكاملة (Node) كما في ملف README.</p>
           </>
         )}
-        <SectionTitle>Fixtures OnSAT REST API</SectionTitle>
+        <SectionTitle>R1TEC Fixtures REST API</SectionTitle>
         <p>
           كل البيانات في هذا الموقع متاحة عبر واجهة REST مستقلة يمكن استخدامها في أي تطبيق (مثل مشغل IPTV). الاستجابات بصيغة JSON موحّدة، والتوقيت بصيغة UTC
           مع دعم المنطقة الزمنية عبر <code>tz</code>.

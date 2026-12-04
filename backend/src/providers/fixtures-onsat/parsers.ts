@@ -100,6 +100,23 @@ function withKickoff(row: ScheduleRow | null, warnings: string[]): RawFixture | 
   return null;
 }
 
+/** Latin slug of a name, or a stable hash when the name has no Latin letters ("كأس العالم تحت 17"). */
+export function competitionId(name: string): string {
+  const s = slugify(name);
+  return /[a-z]/.test(s) ? s : `c_${shortHash(name)}`;
+}
+
+/**
+ * League pages the app itself reads (index_1.html: `CFG.leaguePages`). It
+ * includes competitions the league index only shows as placeholders
+ * (friendlies, cups, Al Ahly…), so both lists are merged.
+ */
+export function parseAppLeaguePages(html: string): string[] {
+  const m = html.match(/leaguePages\s*:\s*\[([\s\S]*?)\]/);
+  if (!m) return [];
+  return [...new Set([...m[1]!.matchAll(/['"]\/p\/([\w-]+)\.html['"]/g)].map((x) => x[1]!))];
+}
+
 /**
  * Daily schedule pages (/p/match1.html ...): league header rows followed by match rows.
  * Finished matches come back with `kickoff: null` (see ScheduleRow); the provider
@@ -115,7 +132,7 @@ export function parseSchedulePage(html: string): Parsed<ScheduleRow[]> {
     if (node.hasClass('league-row')) {
       const name = txt(node.find('.m-team-line span, span'));
       const slug = pageSlug(node.attr('href'));
-      competition = name ? { id: slug ?? slugify(name) ?? shortHash(name), name, logo: attr(node.find('img'), 'src') } : null;
+      competition = name ? { id: slug ?? competitionId(name), name, logo: attr(node.find('img'), 'src') } : null;
       return;
     }
     const f = parseMatchRow($, node, competition, null, warnings);

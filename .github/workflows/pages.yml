@@ -4,13 +4,13 @@ name: Deploy website to GitHub Pages
 #   1. builds the React site in static-data mode,
 #   2. runs the real sync (backend/scripts/export-static.ts) and writes the
 #      normalized data as JSON files into the site under /data,
-#   3. deploys it — on every push and every 90 minutes (live status/scores come
+#   3. deploys it — on every push and every 10 minutes (live status/scores come
 #      from ESPN in the browser, so the export only needs fixtures/channels).
 # If you also deploy the Node API somewhere, set the repository variable
 # API_BASE_URL and the site will call that live API instead of static files.
 #
-# Private source repo: GitHub Free only serves Pages from public repos. Set the
-# repository variable PAGES_REPO (e.g. "owner/fixtures-onsat-web-api") and the
+# Optional, for a private source repo (GitHub Free only serves Pages from public
+# repos): set the repository variable PAGES_REPO (e.g. "owner/site-repo") and the
 # secret PAGES_DEPLOY_TOKEN (fine-grained token, Contents: read & write on that
 # repo only). The built site + data are then pushed to PAGES_REPO's gh-pages
 # branch, and only that public repo is published.
@@ -18,11 +18,9 @@ on:
   push:
     branches: [main]
   schedule:
-    # Every 90 min = 16 runs/day. Budget: 2000 free minutes / 31 days = 64 min/day;
-    # 16 runs x ~3 min = ~48, leaving the rest for pushes and the daily source check.
-    # Includes 00:13 and 12:13, right after the IPTV sync slots.
-    - cron: "13 */3 * * *"
-    - cron: "43 1-23/3 * * *"
+    # Every 10 minutes (public repo: Actions minutes are free). Off :00/:30, which
+    # GitHub delays under load; GitHub may still skip some scheduled runs.
+    - cron: "4-59/10 * * * *"
   workflow_dispatch:
 
 permissions:

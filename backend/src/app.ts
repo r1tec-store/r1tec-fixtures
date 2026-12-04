@@ -30,7 +30,7 @@ export function createApp(store: DataStore) {
 
   const spec = openApiSpec(config.publicBaseUrl);
   app.get('/openapi.json', api, (_req, res) => res.json(spec));
-  app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec, { customSiteTitle: 'Fixtures ONSAT API' }));
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec, { customSiteTitle: 'R1TEC Fixtures API' }));
 
   app.use('/api/v1', api, apiRateLimit, apiKeyAuth, v1Router(store));
   app.use('/api', apiNotFound);

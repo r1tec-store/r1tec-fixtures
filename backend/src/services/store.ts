@@ -12,7 +12,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import type { Channel, Competition, Feed, Match, MatchDetails, Satellite, Team } from '../models/types.js';
-import type { FixturesProvider, IptvListing, IptvProvider, LiveScore, RawCompetition, RawFixture, RawMatchDetails, RawSatellite, ScoresProvider } from '../providers/types.js';
+import type { FixturesProvider, ImageCache, IptvListing, IptvProvider, LiveScore, RawCompetition, RawFixture, RawMatchDetails, RawSatellite, ScoresProvider } from '../providers/types.js';
 import { logger } from '../utils/logger.js';
 import { mapLimit } from '../utils/http.js';
 import { attachIptv, mergeListings } from './iptv.js';
@@ -30,7 +30,7 @@ interface Snapshot {
   /** Channel lists per detail page, persisted so a rate-limited run keeps the last good copy. */
   details?: Record<string, { at: number; value: RawMatchDetails }>;
   /** IPTV listings (e.g. Alwan's Telegram schedule) and when they were last read. */
-  iptv?: { syncedAt: string | null; listings: IptvListing[] };
+  iptv?: { syncedAt: string | null; listings: IptvListing[]; images?: ImageCache };
 }
 
 export interface SyncIssue {
@@ -171,25 +171,19 @@ export class DataStore {
     }
   }
 
-  /** Latest IPTV sync slot (config.iptvSyncHoursUtc) at or before now. */
-  private lastIptvSlot(now: number): number {
-    const day = Date.parse(new Date(now).toISOString().slice(0, 10));
-    const slots = config.iptvSyncHoursUtc.flatMap((h) => [day + h * HOUR, day - 24 * HOUR + h * HOUR]).filter((t) => t <= now);
-    return Math.max(...slots);
-  }
-
-  /** Re-read the IPTV schedule once per sync slot (default 00:00 and 12:00 UTC). Never throws. */
+  /** Re-read the IPTV schedule when the last read is older than IPTV_REFRESH_MINUTES. Never throws. */
   async syncIptv(force = false): Promise<void> {
     if (!this.iptvProvider || !config.enableIptv || this.syncing.iptv) return;
     const now = this.now();
     const last = this.snap.iptv?.syncedAt ? Date.parse(this.snap.iptv.syncedAt) : 0;
-    if (!force && last >= this.lastIptvSlot(now)) return;
+    if (!force && now - last < config.iptvRefreshMin * 60_000) return;
     this.syncing.iptv = true;
     try {
-      const fresh = await this.iptvProvider.fetchListings();
+      const images = { ...(this.snap.iptv?.images ?? {}) };
+      const fresh = await this.iptvProvider.fetchListings(images);
       const listings = mergeListings(this.snap.iptv?.listings ?? [], fresh, now);
       const syncedAt = this.iptvProvider.complete === false ? (this.snap.iptv?.syncedAt ?? null) : new Date(now).toISOString();
-      this.snap.iptv = { syncedAt, listings };
+      this.snap.iptv = { syncedAt, listings, images };
       this.rebuild();
       await this.saveSnapshot();
       logger.info({ service: this.iptvProvider.name, fetched: fresh.length, kept: listings.length, matched: this.iptvByMatch.size }, 'iptv synced');

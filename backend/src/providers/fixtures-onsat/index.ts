@@ -4,6 +4,7 @@ import type { Feed } from '../../models/types.js';
 import type { FixturesProvider, RawCompetition, RawFixture, RawMatchDetails, RawSatellite } from '../types.js';
 import {
   parseCompetitionIndex,
+  parseAppLeaguePages,
   parseCompetitionPage,
   parseFeedsPage,
   parseMatchPage,
@@ -24,6 +25,7 @@ import {
  */
 export const SCHEDULE_PAGES = ['match1', 'match2', 'match3'];
 const COMPETITION_INDEX = 'league_7';
+const APP_HOME = 'index_1';
 const SATELLITE_INDEX = 'satallites_7';
 const FEEDS_PAGE = 'feed_7';
 
@@ -73,7 +75,17 @@ export class FixturesOnsatProvider implements FixturesProvider {
   }
 
   async fetchCompetitions(): Promise<RawCompetition[]> {
-    const index = await this.page(`/p/${COMPETITION_INDEX}.html`, parseCompetitionIndex);
+    const index: Array<{ id: string; name: string; logo: string | null; category: string | null }> = await this.page(
+      `/p/${COMPETITION_INDEX}.html`,
+      parseCompetitionIndex,
+    );
+    // Pages the app reads but the index doesn't link (yet); their name/logo come from the page itself.
+    try {
+      const appPages = await this.page(`/p/${APP_HOME}.html`, (html) => ({ value: parseAppLeaguePages(html), warnings: [] }));
+      for (const id of appPages) if (!index.some((c) => c.id === id)) index.push({ id, name: '', logo: null, category: null });
+    } catch (err) {
+      this.report(`/p/${APP_HOME}.html: ${String(err)}`);
+    }
     const results = await mapLimit(index, config.sourceConcurrency, (c) =>
       this.page(`/p/${c.id}.html`, (html) => parseCompetitionPage(html, c.id)),
     );
@@ -84,8 +96,10 @@ export class FixturesOnsatProvider implements FixturesProvider {
         return { ...base, season: null, fixtures: [], fetchFailed: true };
       }
       // The index card name/logo is the canonical display (page heroes vary).
-      return { ...r.value, id: base.id, name: base.name, logo: base.logo ?? r.value.logo, category: base.category };
-    });
+      return { ...r.value, id: base.id, name: base.name || r.value.name, logo: base.logo ?? r.value.logo, category: base.category };
+    })
+      // App-only pages with no fixtures yet (off-season cups) are left out until they have some.
+      .filter((c) => c.fetchFailed || c.fixtures.length > 0 || c.category !== null);
   }
 
   async fetchSatellites(): Promise<RawSatellite[]> {

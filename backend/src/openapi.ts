@@ -48,7 +48,7 @@ export function openApiSpec(serverUrl: string) {
   return {
     openapi: '3.0.3',
     info: {
-      title: 'Fixtures ONSAT API',
+      title: 'R1TEC Fixtures API',
       version: '1.0.0',
       description:
         'Normalized football fixtures, live status/scores and satellite broadcast channels.\n\n' +

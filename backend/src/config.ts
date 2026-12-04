@@ -26,7 +26,7 @@ export const config = {
 
   sourceBaseUrl: (process.env.SOURCE_BASE_URL ?? 'https://fixturessat.blogspot.com').replace(/\/$/, ''),
   espnBaseUrl: (process.env.ESPN_BASE_URL ?? 'https://site.api.espn.com/apis/site/v2/sports/soccer').replace(/\/$/, ''),
-  userAgent: process.env.SOURCE_USER_AGENT ?? 'fixtures-onsat-web-api/1.0',
+  userAgent: process.env.SOURCE_USER_AGENT ?? 'r1tec-fixtures/1.0',
   requestTimeoutMs: num('SOURCE_TIMEOUT_MS', 15000),
   sourceConcurrency: Math.max(1, num('SOURCE_CONCURRENCY', 4)),
   /** Pause before every upstream request (politeness / shared-IP rate limits, e.g. CI runners). */
@@ -62,9 +62,11 @@ export const config = {
   alwanTelegramChannel: process.env.ALWAN_TELEGRAM_CHANNEL ?? 'AlwanSports',
   /** Python with backend/ocr/requirements.txt installed; empty = image schedules are not read. */
   ocrPython: process.env.OCR_PYTHON ?? '',
-  /** UTC hours after which the IPTV schedule is re-read (once per slot). Default 00:00 and 12:00 UTC; Alwan posts tomorrow's list ~20:00–21:00 UTC. */
-  iptvSyncHoursUtc: list('IPTV_SYNC_HOURS_UTC').map(Number).filter((h) => h >= 0 && h < 24),
+  /**
+   * Minimum minutes between two reads of the IPTV schedule (one page request; images are read once each).
+   * Alwan posts tomorrow's list the evening before, so a short interval has it ready before the day starts.
+   */
+  iptvRefreshMin: num('IPTV_REFRESH_MINUTES', 20),
 };
-if (config.iptvSyncHoursUtc.length === 0) config.iptvSyncHoursUtc = [0, 12];
 
 export type Config = typeof config;

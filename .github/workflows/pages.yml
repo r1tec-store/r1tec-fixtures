@@ -22,6 +22,11 @@ on:
     # GitHub delays under load; GitHub may still skip some scheduled runs.
     - cron: "4-59/10 * * * *"
   workflow_dispatch:
+    inputs:
+      full_refresh:
+        description: "Re-read every competition page now (normally every 6 hours)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -103,7 +108,7 @@ jobs:
           DATA_DIR: ./data
           SOURCE_CONCURRENCY: "2"
           SOURCE_DELAY_MS: "400"
-          CATALOG_REFRESH_MINUTES: "360"
+          CATALOG_REFRESH_MINUTES: ${{ inputs.full_refresh && '0' || '360' }}
 
       - name: Save sync snapshot
         if: vars.API_BASE_URL == ''

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { API_BASE, STATIC_MODE } from '../api';
-import { Header, SectionTitle } from '../components/ui';
+import { Header, ListLink, SectionTitle } from '../components/ui';
 import { setSetting, useSetting } from '../hooks';
 
 function Toggle({ label, value, options, onChange }: { label: string; value: string; options: Array<[string, string]>; onChange: (v: string) => void }) {
@@ -34,6 +34,8 @@ export function Settings() {
         <button onClick={() => setSetting('favoriteTeamId', null)} className="w-full rounded-lg bg-card px-3 py-3 text-start text-sm font-bold text-live">
           إلغاء النادي المفضل
         </button>
+        <SectionTitle>للمطورين</SectionTitle>
+        <ListLink to="/about" title="واجهة API للمطورين" />
       </main>
     </>
   );

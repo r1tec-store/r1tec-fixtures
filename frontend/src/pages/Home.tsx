@@ -74,7 +74,6 @@ export default function Home() {
         ) : (
           <GroupedMatches matches={shown} />
         )}
-        <QuickLinks />
       </main>
     </>
   );
@@ -127,14 +126,9 @@ function FavoriteTeam() {
     <section>
       <SectionTitle
         action={
-          <span className="flex items-center gap-3">
-            <button onClick={() => setPicking(true)} className="text-xs font-bold text-muted">
-              تغيير
-            </button>
-            <Link to={`/team/${favId}`} className="flex items-center gap-0.5 text-xs font-bold text-blue">
-              المزيد <Icon name="back" size={12} />
-            </Link>
-          </span>
+          <button onClick={() => setPicking(true)} className="text-xs font-bold text-blue">
+            تغيير
+          </button>
         }
       >
         <span className="inline-flex items-center gap-2">
@@ -157,26 +151,5 @@ function FavoriteTeam() {
         <Skeletons n={2} />
       )}
     </section>
-  );
-}
-
-function QuickLinks() {
-  return (
-    <>
-      <SectionTitle>المزيد</SectionTitle>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          { to: '/satellites', label: 'الأقمار والقنوات', icon: 'sat' as const },
-          { to: '/feeds', label: 'الفيدات', icon: 'feed' as const },
-          { to: '/leagues', label: 'البطولات', icon: 'cup' as const },
-          { to: '/about', label: 'واجهة API للمطورين', icon: 'api' as const },
-        ].map((l) => (
-          <Link key={l.to} to={l.to} className="flex flex-col items-center gap-2 rounded-xl bg-card p-4 text-center text-sm font-bold hover:ring-1 hover:ring-blue">
-            <Icon name={l.icon} size={26} className="text-blue" />
-            {l.label}
-          </Link>
-        ))}
-      </div>
-    </>
   );
 }

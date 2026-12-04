@@ -58,7 +58,7 @@ export function About() {
           <>
             <SectionTitle>ملفات JSON الثابتة (GitHub Pages)</SectionTitle>
             <p>
-              هذه النسخة مستضافة على GitHub Pages وتُحدَّث تلقائيًا كل 10 دقائق تقريبًا. يمكن قراءة البيانات مباشرة من الملفات التالية (بدون فلاتر):
+              هذه النسخة مستضافة على GitHub Pages وتُحدَّث تلقائيًا كل ساعتين تقريبًا. يمكن قراءة البيانات مباشرة من الملفات التالية (بدون فلاتر):
             </p>
             <Code>{`GET ${dataBase}/meta.json
 GET ${dataBase}/schedule.json         # app schedule (today + 2 days) with channels, one request

@@ -4,7 +4,7 @@ name: Deploy website to GitHub Pages
 #   1. builds the React site in static-data mode,
 #   2. runs the real sync (backend/scripts/export-static.ts) and writes the
 #      normalized data as JSON files into the site under /data,
-#   3. deploys it — on every push and every 10 minutes (live status/scores come
+#   3. deploys it — on every push and every 2 hours (live status/scores come
 #      from ESPN in the browser, so the export only needs fixtures/channels).
 # If you also deploy the Node API somewhere, set the repository variable
 # API_BASE_URL and the site will call that live API instead of static files.
@@ -17,11 +17,11 @@ name: Deploy website to GitHub Pages
 on:
   push:
     branches: [main]
-  # The real clock is the `next` job below: every run starts the next one ~10 min
-  # later, because GitHub's own scheduler skips most frequent cron runs. The cron
-  # is only a backup that restarts the chain if it ever stops.
+  # Full update every 2 hours. The cron fires every 30 min only to give GitHub's
+  # unreliable scheduler several chances: the `due` job (a few seconds, no
+  # checkout) skips the update while the published data is younger than ~2 hours.
   schedule:
-    - cron: "4-59/10 * * * *"
+    - cron: "17,47 * * * *"
   workflow_dispatch:
     inputs:
       full_refresh:
@@ -33,14 +33,36 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: write # lets a run start the next one (workflow_dispatch)
+  actions: write # lets a failed run start a retry (workflow_dispatch)
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
+  # Is an update due? Pushes and manual/retry runs always are; scheduled runs only
+  # when the live data is ~2 hours old (or unreadable).
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          MAX_AGE_MIN: ${{ vars.SYNC_INTERVAL_MINUTES || '115' }}
+          META: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/meta.json
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          at=$(curl -fsSL --max-time 20 "$META?t=$(date +%s)" | grep -o '"exported_at":"[^"]*"' | cut -d'"' -f4 || true)
+          age=$(( ( $(date +%s) - $(date -d "${at:-1970-01-01T00:00:00Z}" +%s) ) / 60 ))
+          echo "Live data exported at ${at:-unknown} (${age} min ago)"
+          if [ "$age" -ge "$MAX_AGE_MIN" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+
   deploy:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -161,20 +183,16 @@ jobs:
           owner="${PAGES_REPO%%/*}"; name="${PAGES_REPO#*/}"
           echo "url=https://${owner,,}.github.io/${name}/" >> "$GITHUB_OUTPUT"
 
-  # Self-scheduling: wait, then start the next run, whatever this run's result was.
-  # Only one run is ever active (concurrency group "pages"), and a newer queued run
-  # replaces an older one, so pushes and the backup cron never multiply the chain.
-  next:
+  # Failed update: retry every 10 minutes until one succeeds (then back to every 2 hours).
+  retry:
     needs: deploy
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && needs.deploy.result == 'failure' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Wait until the next sync is due
-        run: sleep "${SYNC_INTERVAL_SECONDS:-480}"
-        env:
-          SYNC_INTERVAL_SECONDS: ${{ vars.SYNC_INTERVAL_SECONDS }}
-      - name: Start the next sync
+      - name: Wait 10 minutes
+        run: sleep 540
+      - name: Start the retry
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

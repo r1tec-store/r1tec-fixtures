@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  detailPath,
   parseCompetitionIndex,
   parseCompetitionPage,
   parseFeedsPage,
@@ -113,5 +114,13 @@ describe('satellites and feeds', () => {
   });
   it('parseTuning degrades gracefully on unexpected strings', () => {
     expect(parseTuning('Some Sat - unknown')).toEqual({ satellite: 'Some Sat', frequency: null, polarization: null, symbol_rate: null });
+  });
+});
+
+describe('detail pages', () => {
+  it('accepts posts and static match pages', () => {
+    expect(detailPath('/2026/11/a-vs-b.html')).toBe('/2026/11/a-vs-b.html');
+    expect(detailPath('https://fixturessat.blogspot.com/p/mali-u17-vs-venezuela-u17.html')).toBe('/p/mali-u17-vs-venezuela-u17.html');
+    expect(detailPath('#')).toBeNull();
   });
 });

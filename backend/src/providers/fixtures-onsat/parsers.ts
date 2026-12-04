@@ -25,10 +25,14 @@ export function pageSlug(href: string | null | undefined): string | null {
   return m ? m[1]! : null;
 }
 
-/** "/2026/11/manchester-city-vs-fulham.html" (or absolute URL) -> path, "#"/"" -> null */
+/**
+ * Match detail page of a match row: a post ("/2026/11/manchester-city-vs-fulham.html")
+ * or a static page ("/p/mali-u17-vs-venezuela-u17.html", used for some tournaments).
+ * Absolute URLs are accepted; "#"/"" -> null.
+ */
 export function detailPath(href: string | null | undefined): string | null {
   if (!href) return null;
-  const m = href.match(/(\/\d{4}\/\d{2}\/[^/?#]+\.html)/);
+  const m = href.match(/(\/\d{4}\/\d{2}\/[^/?#]+\.html|\/p\/[^/?#]+\.html)/);
   return m ? m[1]! : null;
 }
 
